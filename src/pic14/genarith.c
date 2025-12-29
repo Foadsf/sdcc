@@ -38,8 +38,8 @@
 #include "pcode.h"
 #include "ralloc.h"
 
-/* Import from backend_shim.c */
-extern void genAddLit12bit(int val);
+/* Import from gen12_math.c */
+extern void genAddLit12(int val);
 extern void genSubLit12(int val);
 
 #define BYTEofLONG(l,b) ( (l>> (b<<3)) & 0xff)
@@ -986,7 +986,7 @@ void pic14GenPlus (iCode *ic)
                         mov2w_op (IC_LEFT(ic),offset);
                         emitSKPC;
                         // emitpcode(POC_ADDLW, popGetLit(0xff));
-                        genAddLit12bit(0xff);
+                        genAddLit12(0xff);
                         emitpcode(POC_MOVWF, popGet(AOP(IC_RESULT(ic)),offset));
                         offset++;
                       }
@@ -1000,7 +1000,7 @@ void pic14GenPlus (iCode *ic)
                    mov2w_op (IC_LEFT(ic),offset);
                    emitSKPNC;
                    // emitpcode(POC_ADDLW, popGetLit(1));
-                   genAddLit12bit(1);
+                   genAddLit12(1);
                    emitpcode(POC_MOVWF, popGet(AOP(IC_RESULT(ic)),offset));
                    offset++;
                  }

@@ -35,20 +35,28 @@ void genAddLit12(int val)
     tempReg = newpCodeOpRegFromStr("_STACK_0");
     emitpcode(POC_MOVWF, tempReg);
     emitpcode(POC_MOVLW, popGetLit(val));
-    emitpcode(POC_ADDFW, tempReg); // Add File (temp) to W, result in W
+    emitpcode(POC_ADDWF, tempReg); // Add File (temp) to W, result in W
 }
 
 /*
- * Workaround for missing SUBLW instruction on 12-bit Baseline Core.
- * SUBLW k does: W = k - W.
- * This is NOT W = W - k.
- *
- * SDCC's genMinus usually handles "W = Left - Right".
- * If Right is Literal: W = Left - Lit.
- * W = Left + (-Lit).
- * So we can reuse genAddLit12(-val).
+ * Workaround for W = W - k (Standard Subtraction)
+ * W = W + (-k)
  */
 void genSubLit12(int val)
 {
     genAddLit12(-val);
+}
+
+/*
+ * Workaround for missing SUBLW k (W = k - W)
+ * Used in comparisons.
+ * Logic: W = k - W
+ * W = k + (~W) + 1
+ */
+void genSubLW12(int val)
+{
+    // 1. W = ~W
+    emitpcode(POC_XORLW, popGetLit(0xFF));
+    // 2. W = W + k + 1
+    genAddLit12(val + 1);
 }
