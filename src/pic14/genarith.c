@@ -38,6 +38,9 @@
 #include "pcode.h"
 #include "ralloc.h"
 
+/* Import from backend_shim.c */
+extern void genAddLit12bit(int val);
+extern void genSubLit12(int val);
 
 #define BYTEofLONG(l,b) ( (l>> (b<<3)) & 0xff)
 
@@ -966,20 +969,46 @@ void pic14GenPlus (iCode *ic)
             symbol *lbl_nosign, *lbl_done = NULL;
             sign = !(SPEC_USIGN(getSpec(operandType(IC_RIGHT(ic)))));
             if (pic14_getPIC()->is12BitCore) {
-                /* 12-bit core has no ADDLW instruction: W += k
-                 * Replacement:
-                 *   MOVLW k
-                 *   ADDWF f, W  -- but f must be present...
-                 *
-                 * Instead, we use a temporary register? Or assume offset 0 is available?
-                 * For now, error out or use complex expansion.
-                 *
-                 * Actually, we are adding carry/sign extension here.
-                 *
-                 *   MOVLW 1
-                 *   ADDWF result, F
-                 */
-                 /* Fallthrough to loop below which uses ADDLW... wait */
+                /* 12-bit core has no ADDLW instruction: W += k */
+                if (sign)
+                  {
+                    int tmp;
+                    /* We must do
+                     *   result = left + carry + sign-extension(right)
+                     */
+                    lbl_nosign = newiTempLabel(NULL);
+                    lbl_done = newiTempLabel(NULL);
+                    emitpcode(POC_BTFSS, newpCodeOpBit(aopGet(AOP(IC_RIGHT(ic)),offset-1,FALSE,FALSE),7,0));
+                    emitpcode(POC_GOTO, popGetLabel(lbl_nosign->key));
+                    tmp = size;
+                    while (size--)
+                      {
+                        mov2w_op (IC_LEFT(ic),offset);
+                        emitSKPC;
+                        // emitpcode(POC_ADDLW, popGetLit(0xff));
+                        genAddLit12bit(0xff);
+                        emitpcode(POC_MOVWF, popGet(AOP(IC_RESULT(ic)),offset));
+                        offset++;
+                      }
+                    size = tmp;
+                    offset -= tmp;
+                    emitpcode(POC_GOTO, popGetLabel(lbl_done->key));
+                    emitpLabel(lbl_nosign->key);
+                  }
+               while (size--)
+                 {
+                   mov2w_op (IC_LEFT(ic),offset);
+                   emitSKPNC;
+                   // emitpcode(POC_ADDLW, popGetLit(1));
+                   genAddLit12bit(1);
+                   emitpcode(POC_MOVWF, popGet(AOP(IC_RESULT(ic)),offset));
+                   offset++;
+                 }
+               if (sign)
+                 {
+                   emitpLabel(lbl_done->key);
+                 }
+               goto out;
             }
 
             if (sign)
@@ -1180,6 +1209,41 @@ void pic14GenMinus (iCode *ic)
                 /* Add a literal to something else */
                 
                 lit = ulFromVal(right->aopu.aop_lit);
+
+                if (pic14_getPIC()->is12BitCore) {
+                    /* W = Left - Lit => W = Left + (-Lit) */
+                    /* Note: genAddLit handles the full addition logic, including temp reg usage */
+                    /* But we need to load Left into W first if it's not there */
+
+                    /* Simple case: Result = Left - Lit */
+                    int size = pic14_getDataSize(IC_RESULT(ic));
+                    int offset = 0;
+
+                    /* Load Left into Result (or W) */
+                    // Optimization: If Left is same as Result, it's in place.
+                    // But for 12-bit add, we need W = W + k.
+                    // So we must iterate bytes.
+
+                    while (size--) {
+                        if (pic14_sameRegs(left, result)) {
+                            // Result is in place.
+                            // W = Result[offset]
+                            mov2w(result, offset);
+                        } else {
+                            // W = Left[offset]
+                            mov2w(left, offset);
+                        }
+
+                        // W = W - LitByte
+                        genSubLit12((lit >> (8*offset)) & 0xFF);
+
+                        // Result[offset] = W
+                        emitpcode(POC_MOVWF, popGet(result, offset));
+                        offset++;
+                    }
+                    goto release;
+                }
+
                 lit = -(long)lit;
                 
                 genAddLit(ic, lit);
