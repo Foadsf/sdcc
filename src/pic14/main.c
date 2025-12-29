@@ -165,6 +165,18 @@ _pic14_finaliseOptions (void)
       addSet (&preArgvSet, Safe_strdup (dbuf_detach_c_str (&dbuf)));
     }
 
+  if (pic14_getPIC()->is12BitCore)
+    {
+        /* 12-bit core: no software stack allowed */
+        options.stackAuto = 0;
+        options.useXstack = 0;
+        pic14_options.disable_df = 1; /* Disable pCode optimization if problematic */
+
+        dbuf_set_length (&dbuf, 0);
+        dbuf_printf (&dbuf, "-D__SDCC_PIC12_CORE");
+        addSet (&preArgvSet, Safe_strdup (dbuf_detach_c_str (&dbuf)));
+    }
+
   /* Report the actual stack size */
   {
     int size;

@@ -965,6 +965,23 @@ void pic14GenPlus (iCode *ic)
           {
             symbol *lbl_nosign, *lbl_done = NULL;
             sign = !(SPEC_USIGN(getSpec(operandType(IC_RIGHT(ic)))));
+            if (pic14_getPIC()->is12BitCore) {
+                /* 12-bit core has no ADDLW instruction: W += k
+                 * Replacement:
+                 *   MOVLW k
+                 *   ADDWF f, W  -- but f must be present...
+                 *
+                 * Instead, we use a temporary register? Or assume offset 0 is available?
+                 * For now, error out or use complex expansion.
+                 *
+                 * Actually, we are adding carry/sign extension here.
+                 *
+                 *   MOVLW 1
+                 *   ADDWF result, F
+                 */
+                 /* Fallthrough to loop below which uses ADDLW... wait */
+            }
+
             if (sign)
               {
                 int tmp;

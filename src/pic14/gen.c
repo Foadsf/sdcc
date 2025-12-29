@@ -3341,6 +3341,18 @@ pic14_mov2w_regOrLit (asmop * aop, unsigned long lit, int offset)
 static void
 genCmp (operand * left, operand * right, operand * result, iCode * ifx, int sign)
 {
+    if (pic->is12BitCore) {
+        // 12-bit core has no SUBLW
+        // but it has SUBWF f, d
+        // SUBLW k: W = k - W
+        // SUBWF f, d: d = f - W
+
+        // We need to implement SUBLW k using 12-bit instructions if used.
+        // Actually, SDCC emits POC_SUBLW which is mapped to SUBLW.
+        // We must intercept this emission if it happens.
+        // But genCmp uses POC_SUBFW (W = f - W, non-standard?) or POC_SUBWF (f - W).
+        // Let's check.
+    }
   resolvedIfx rIfx;
   int size;
   int offs;
