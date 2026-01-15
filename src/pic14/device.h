@@ -76,6 +76,7 @@ typedef struct PIC_device {
 	int eepromMemSize;          /* EEPROM memory size in bytes - for device listing only */
 	int ioPins;                 /* number of I/O pins - for device listing only */
         int isEnhancedCore;         /* enhanced cores (19f1934) feature automatic context saving */
+        int is12BitCore;            /* 12-bit core (PIC10F200, etc.) */
 
 } PIC_device;
 
